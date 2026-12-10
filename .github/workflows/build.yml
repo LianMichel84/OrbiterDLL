@@ -13,12 +13,25 @@ jobs:
       - name: Preparar entorno MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
-          arch: x64
+          arch: x86
 
       - name: Compilar Libelula.dll
         shell: cmd
         run: |
-          cl /nologo /LD /MD /O2 /EHsc /std:c++17 /I include Libelula.cpp /link /LIBPATH:lib Orbitersdk.lib /OUT:Libelula.dll
+          cl /nologo /LD /MD /O2 /EHsc /std:c++17 /I include Libelula.cpp /link /LIBPATH:lib Orbitersdk.lib /OUT:Libelula.dll > build.log 2>&1
+
+      - name: Mostrar salida del compilador en el resumen
+        if: always()
+        shell: pwsh
+        run: |
+          "## Salida de cl" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if (Test-Path build.log) {
+            Get-Content build.log -Encoding utf8 | Select-Object -First 300 | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          } else {
+            "build.log no existe" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+          '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
       - name: Subir DLL
         uses: actions/upload-artifact@v4
