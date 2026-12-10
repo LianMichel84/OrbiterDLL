@@ -17,7 +17,17 @@ jobs:
 
       - name: Compilar Libelula.dll
         shell: cmd
-        run: cl /nologo /LD /O2 /EHsc /std:c++17 /I include Libelula.cpp /link /LIBPATH:lib Orbitersdk.lib /OUT:Libelula.dll
+        run: |
+          echo === Compilando Libelula.dll ===
+          cl /nologo /LD /O2 /EHsc /std:c++17 /I"include" Libelula.cpp /link /LIBPATH:"lib" Orbitersdk.lib Orbiter.lib /OUT:Libelula.dll
+          if errorlevel 1 (
+            echo.
+            echo *** ERROR DE COMPILACION ***
+            exit /b 1
+          )
+          echo.
+          echo === Compilacion correcta ===
+          dir Libelula.dll
 
       - name: Subir DLL
         uses: actions/upload-artifact@v4
