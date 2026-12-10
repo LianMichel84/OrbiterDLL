@@ -18,7 +18,7 @@ jobs:
       - name: Compilar Libelula.dll
         shell: cmd
         run: |
-          cl /nologo /LD /MD /O2 /EHsc /std:c++17 /I include Libelula.cpp /link /LIBPATH:lib Orbitersdk.lib /OUT:Libelula.dll > build.log 2>&1
+          cl /nologo /LD /MD /O2 /EHsc /std:c++17 /I include Libelula.cpp /link /LIBPATH:lib Orbiter.lib Orbitersdk.lib gdi32.lib user32.lib /OUT:Libelula.dll > build.log 2>&1
 
       - name: Mostrar salida del compilador en el resumen
         if: always()
