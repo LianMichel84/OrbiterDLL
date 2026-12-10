@@ -282,30 +282,9 @@ void Libelula::clbkPreStep(double, double simdt, double) {
 }
 
 int Libelula::clbkConsumeBufferedKey(DWORD key, bool down, char*) {
-    if (!down) {
-        switch (key) {
-        case OAPI_KEY_UP:
-        case OAPI_KEY_DOWN:    joyPitch = 0; return 1;
-        case OAPI_KEY_LEFT:
-        case OAPI_KEY_RIGHT:   joyYaw = 0;   return 1;
-        case OAPI_KEY_Q:
-        case OAPI_KEY_E:       joyRoll = 0;  return 1;
-        case OAPI_KEY_W:
-        case OAPI_KEY_S:       joyThr = 0;   return 1;
-        default: return 0;
-        }
-    }
+    if (!down) return 0;   // no consumir teclas al soltar
 
     switch (key) {
-    case OAPI_KEY_UP:    joyPitch =  1; return 1;
-    case OAPI_KEY_DOWN:  joyPitch = -1; return 1;
-    case OAPI_KEY_LEFT:  joyYaw   = -1; return 1;
-    case OAPI_KEY_RIGHT: joyYaw   =  1; return 1;
-    case OAPI_KEY_Q:     joyRoll  = -1; return 1;
-    case OAPI_KEY_E:     joyRoll  =  1; return 1;
-    case OAPI_KEY_W:     joyThr   =  1; return 1;
-    case OAPI_KEY_S:     joyThr   = -1; return 1;
-
     case OAPI_KEY_R:
         rsc = (RscMode)((rsc + 1) % 3);
         return 1;
@@ -319,31 +298,12 @@ int Libelula::clbkConsumeBufferedKey(DWORD key, bool down, char*) {
     case OAPI_KEY_L: toggleAp(AP_LAND);       return 1;
     case OAPI_KEY_T: toggleAp(AP_TAKEOFF);    return 1;
     case OAPI_KEY_Z: ap = AP_OFF;             return 1;
-
     case OAPI_KEY_U: autoPanel = !autoPanel;  return 1;
-    case OAPI_KEY_F1: panelField = 0; return 1;
-    case OAPI_KEY_F2: panelField = 1; return 1;
-    case OAPI_KEY_F3: panelField = 2; return 1;
-    case OAPI_KEY_F4: panelField = 3; return 1;
-    case OAPI_KEY_EQUALS:
-    case OAPI_KEY_ADD:
-        if (panelField == 0) tgtBankDeg   += 1;
-        if (panelField == 1) tgtHeadingDeg = fmod(tgtHeadingDeg + 5, 360.0);
-        if (panelField == 2) tgtPitchDeg  += 1;
-        if (panelField == 3) tgtVel       += 5;
-        return 1;
-    case OAPI_KEY_MINUS:
-    case OAPI_KEY_SUBTRACT:
-        if (panelField == 0) tgtBankDeg   -= 1;
-        if (panelField == 1) tgtHeadingDeg = fmod(tgtHeadingDeg - 5 + 360.0, 360.0);
-        if (panelField == 2) tgtPitchDeg  -= 1;
-        if (panelField == 3) tgtVel       -= 5;
-        return 1;
+
     default:
-        return 0;
+        return 0;           // todo lo demás (cámara incluida) lo recibe Orbiter
     }
 }
-
 void Libelula::clbkDrawHUD(int mode, const HUDPAINTSPEC* hps, HDC hDC) {
     VESSEL2::clbkDrawHUD(mode, hps, hDC);
 
