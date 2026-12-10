@@ -1,10 +1,4 @@
 // Libelula.cpp
-// Módulo de vuelo para Orbiter 2024 (SDK incluido en Orbitersdk.rar).
-// Compilar: Visual Studio 2022, C++17, x64, Release.
-// Enlazar: Orbitersdk.lib
-// Salida: Libelula.dll -> Orbiter\Modules\Libelula.dll
-// Requiere: Libelula.cfg en Orbiter\Config\ y Libelula.msh en Orbiter\Meshes\
-
 #define STRICT
 #define ORBITER_MODULE
 #include "orbitersdk.h"
@@ -14,19 +8,21 @@
 
 namespace {
 
-const double PI          = 3.14159265358979;
-const double G0          = 9.81;       // m/s2
-const double ENG_MAX     = 30000.0;    // N por propulsor lateral
-const double ATT_MAX     = 1500.0;     // N por propulsor de actitud
-const double ISP         = 3000.0;     // s
-const double VDESC_MAX   = 4.0;        // m/s, descenso a gran altura
-const double VDESC_FINAL = 0.4;        // m/s, velocidad de contacto
-const double BRAKE_ALT   = 60.0;       // m, desde aquí se frena el descenso
-const double VCLIMB_MAX  = 4.0;        // m/s, ascenso máximo
-const double TAKEOFF_ALT = 100.0;      // m, altura objetivo de despegue
-const double KV          = 0.8;        // ganancia de velocidad vertical
-const double KP_ATT      = 2.0;        // ganancia proporcional de actitud
-const double KD_ATT      = 6.0;        // ganancia derivativa (amortiguamiento)
+inline VECTOR3 V3(double x, double y, double z) { VECTOR3 v; v.x = x; v.y = y; v.z = z; return v; }
+
+const double MY_PI          = 3.14159265358979;
+const double G0          = 9.81;
+const double ENG_MAX     = 30000.0;
+const double ATT_MAX     = 1500.0;
+const double ISP         = 3000.0;
+const double VDESC_MAX   = 4.0;
+const double VDESC_FINAL = 0.4;
+const double BRAKE_ALT   = 60.0;
+const double VCLIMB_MAX  = 4.0;
+const double TAKEOFF_ALT = 100.0;
+const double KV          = 0.8;
+const double KP_ATT      = 2.0;
+const double KD_ATT      = 6.0;
 
 enum RscMode { RSC_OFF = 0, RSC_LIN, RSC_ROT };
 enum ApMode  { AP_OFF = 0, AP_KILLROT, AP_PROGRADE, AP_RETROGRADE, AP_NORMAL,
@@ -38,34 +34,30 @@ const char* AP_NAME[]  = { "OFF", "KILL ROT", "PROGRADE", "RETROGRADE", "NORMAL"
 
 inline double clampd(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
 inline double wrapPi(double a) {
-    while (a >  PI) a -= 2 * PI;
-    while (a < -PI) a += 2 * PI;
+    while (a >  MY_PI) a -= 2 * MY_PI;
+    while (a < -MY_PI) a += 2 * MY_PI;
     return a;
 }
 inline VECTOR3 nrm(const VECTOR3& v) {
     double l = sqrt(dotp(v, v));
-    return l > 1e-9 ? v * (1.0 / l) : VECTOR3(0, 0, 0);
+    return l > 1e-9 ? v * (1.0 / l) : V3(0, 0, 0);
 }
 
 } // namespace
 
-// ============================================================
-//  Clase de la nave
-// ============================================================
 class Libelula : public VESSEL2 {
 public:
     Libelula(OBJHANDLE hObj, int fmodel) : VESSEL2(hObj, fmodel) {}
 
-    // Estado público (lo leen los MFD)
     RscMode rsc = RSC_OFF;
     ApMode  ap  = AP_OFF;
     bool    autoPanel = false;
     double  tgtBankDeg = 0, tgtHeadingDeg = 0, tgtPitchDeg = 0, tgtVel = 0;
-    int     panelField = 0;              // 0 bank, 1 heading, 2 pitch, 3 velocity
+    int     panelField = 0;
     double  holdAlt = 0;
     double  altitude = 0, vsp = 0, airspeed = 0;
-    double  engAngle = 0;                // 0 = vertical, PI/2 = adelante
-    double  engL = 0, engR = 0;          // niveles finales 0..1
+    double  engAngle = 0;
+    double  engL = 0, engR = 0;
 
     void clbkSetClassCaps(FILEHANDLE cfg) override;
     void clbkPreStep(double simt, double simdt, double mjd) override;
@@ -74,27 +66,24 @@ public:
 
 private:
     PROPELLANT_HANDLE ph = nullptr;
-    THRUSTER_HANDLE thEng[2] = { nullptr, nullptr };   // 0 izquierdo, 1 derecho
-    // thAtt: 0 cabeceo arriba, 1 cabeceo abajo, 2 guiñada izquierda, 3 guiñada derecha
+    THRUSTER_HANDLE thEng[2] = { nullptr, nullptr };
     THRUSTER_HANDLE thAtt[4] = { nullptr, nullptr, nullptr, nullptr };
 
     double prevAlt = 0;
     bool   prevAltValid = false;
 
-    // Entradas del joystick simuladas con teclado
     double joyPitch = 0, joyYaw = 0, joyRoll = 0, joyThr = 0;
-
-    // Comandos de motor calculados en cada paso
     double engBase = 0, engRoll = 0;
 
     THRUSTER_HANDLE mk(double x, double y, double z, double dx, double dy, double dz, double maxth) {
-        VECTOR3 p(x, y, z), d(dx, dy, dz);
+        VECTOR3 p = V3(x, y, z);
+        VECTOR3 d = V3(dx, dy, dz);
         return CreateThruster(p, d, maxth, ph, ISP);
     }
 
     void setTilt(double a) {
         engAngle = a;
-        VECTOR3 d(0, cos(a), sin(a));
+        VECTOR3 d = V3(0, cos(a), sin(a));
         SetThrusterDir(thEng[0], d);
         SetThrusterDir(thEng[1], d);
     }
@@ -106,7 +95,6 @@ private:
         SetThrusterLevel(thEng[1], engR);
     }
 
-    // up, yaw en -1..1 (positivo = cabeceo arriba / guiñada derecha)
     void applyAttitude(double up, double yaw) {
         up  = clampd(up, -1, 1);
         yaw = clampd(yaw, -1, 1);
@@ -116,7 +104,6 @@ private:
         SetThrusterLevel(thAtt[3], clampd( yaw, 0, 1));
     }
 
-    // t: dirección deseada en ejes de la nave; w: velocidad angular en ejes de la nave
     void attitudeToward(const VECTOR3& t, const VECTOR3& w) {
         applyAttitude(KP_ATT * t.y - KD_ATT * w.x,
                       KP_ATT * t.x - KD_ATT * w.y);
@@ -131,19 +118,16 @@ private:
         airspeed = GetAirspeed();
     }
 
-    // Sustentación con los propulsores verticales para fijar la velocidad vertical
     void controlVertical(double vdes) {
         double F = GetMass() * (G0 + KV * (vdes - vsp));
         engBase = clampd(F / (2 * ENG_MAX), 0, 1);
     }
 
-    // Empuje hacia adelante para fijar la velocidad
     void controlSpeed(double vt) {
         double F = GetMass() * 0.25 * (vt - airspeed);
         engBase = clampd(F / (2 * ENG_MAX), 0, 1);
     }
 
-    // Dirección de referencia del modo de piloto automático, en ejes globales
     bool targetDirectionGlobal(ApMode m, VECTOR3& dG) {
         OBJHANDLE ref = GetGravityRef();
         VECTOR3 v, p;
@@ -159,7 +143,6 @@ private:
         }
     }
 
-    // Cabeceo, alabeo y rumbo respecto al horizonte local
     void attitudeAngles(double& pitch, double& bank, double& heading) {
         OBJHANDLE ref = GetGravityRef();
         VECTOR3 p;
@@ -167,12 +150,11 @@ private:
         VECTOR3 up = nrm(p);
         MATRIX3 R;
         GetRotationMatrix(R);
-        VECTOR3 fwd = mul(R, VECTOR3(0, 0, 1));
-        VECTOR3 rgt = mul(R, VECTOR3(1, 0, 0));
+        VECTOR3 fwd = mul(R, V3(0, 0, 1));
+        VECTOR3 rgt = mul(R, V3(1, 0, 0));
         pitch = asin(clampd(dotp(fwd, up), -1, 1));
         bank  = asin(clampd(dotp(rgt, up), -1, 1));
-        // Rumbo respecto a una referencia global fija (+Y proyectado sobre el horizonte)
-        VECTOR3 north = nrm(VECTOR3(0, 1, 0) - up * dotp(VECTOR3(0, 1, 0), up));
+        VECTOR3 north = nrm(V3(0, 1, 0) - up * dotp(V3(0, 1, 0), up));
         VECTOR3 east  = crossp(north, up);
         VECTOR3 fh    = nrm(fwd - up * dotp(fwd, up));
         heading = atan2(dotp(fh, east), dotp(fh, north));
@@ -184,24 +166,19 @@ private:
     }
 };
 
-// ============================================================
-//  Configuración de la nave
-// ============================================================
 void Libelula::clbkSetClassCaps(FILEHANDLE) {
     SetSize(10.0);
     SetEmptyMass(3800.0);
-    VECTOR3 pmi(26000, 24000, 9000);
+    VECTOR3 pmi = V3(26000, 24000, 9000);
     SetPMI(pmi);
-    VECTOR3 cs(3.5, 14.0, 3.5);
+    VECTOR3 cs = V3(3.5, 14.0, 3.5);
     SetCrossSections(cs);
 
     ph = CreatePropellantResource(2000.0);
 
-    // Propulsores laterales orientables. Empiezan en vertical.
     thEng[0] = mk(-5.0, 0.0, 0.2,  0, 1, 0, ENG_MAX);
     thEng[1] = mk( 5.0, 0.0, 0.2,  0, 1, 0, ENG_MAX);
 
-    // Actitud: morro y cola
     thAtt[0] = mk(0, 0,  4.0,  0, 1, 0, ATT_MAX);
     thAtt[1] = mk(0, 0, -4.5,  0, 1, 0, ATT_MAX);
     thAtt[2] = mk(0, 0,  4.0, -1, 0, 0, ATT_MAX);
@@ -210,9 +187,6 @@ void Libelula::clbkSetClassCaps(FILEHANDLE) {
     setTilt(0);
 }
 
-// ============================================================
-//  Ciclo de simulación
-// ============================================================
 void Libelula::clbkPreStep(double, double simdt, double) {
     updateTelemetry(simdt);
 
@@ -220,14 +194,13 @@ void Libelula::clbkPreStep(double, double simdt, double) {
     GetRotationMatrix(R);
     VECTOR3 wg;
     GetAngularVel(wg);
-    VECTOR3 w = tmul(R, wg);           // velocidad angular en ejes de la nave
+    VECTOR3 w = tmul(R, wg);
 
-    // Valores por defecto en cada paso
     engBase = 0;
     engRoll = 0;
     applyAttitude(0, 0);
     setTilt(0);
-    VECTOR3 level(0, 0, 1);            // nariz al horizonte
+    VECTOR3 level = V3(0, 0, 1);
 
     switch (ap) {
     case AP_KILLROT:
@@ -245,7 +218,7 @@ void Libelula::clbkPreStep(double, double simdt, double) {
             attitudeToward(t, w);
         }
         engRoll = clampd(-0.5 * w.z, -1, 1);
-        setTilt(PI / 2);               // propulsores hacia adelante
+        setTilt(MY_PI / 2);
         if (autoPanel) controlSpeed(tgtVel);
         break;
     }
@@ -263,7 +236,7 @@ void Libelula::clbkPreStep(double, double simdt, double) {
             vdes = -clampd(VDESC_MAX * altitude / BRAKE_ALT, VDESC_FINAL, VDESC_MAX);
         controlVertical(vdes);
         attitudeToward(level, w);
-        if (altitude < 0.5 && fabs(vsp) < 0.2) {   // contacto: apagar y salir del modo
+        if (altitude < 0.5 && fabs(vsp) < 0.2) {
             ap = AP_OFF;
             engBase = 0;
         }
@@ -274,7 +247,7 @@ void Libelula::clbkPreStep(double, double simdt, double) {
         double vdes = clampd(0.2 * (TAKEOFF_ALT - altitude), 0.5, VCLIMB_MAX);
         controlVertical(vdes);
         attitudeToward(level, w);
-        if (altitude >= TAKEOFF_ALT - 1.0) {       // altura alcanzada: mantener
+        if (altitude >= TAKEOFF_ALT - 1.0) {
             ap = AP_HOLDALT;
             holdAlt = altitude;
         }
@@ -284,23 +257,20 @@ void Libelula::clbkPreStep(double, double simdt, double) {
     case AP_OFF:
     default:
         if (autoPanel) {
-            // Panel Automático: la potencia y la actitud siguen los objetivos
             double pitch, bank, heading;
             attitudeAngles(pitch, bank, heading);
-            double ePitch = tgtPitchDeg * PI / 180.0 - pitch;
-            double eHead  = wrapPi(tgtHeadingDeg * PI / 180.0 - heading);
-            double eBank  = tgtBankDeg * PI / 180.0 - bank;
+            double ePitch = tgtPitchDeg * MY_PI / 180.0 - pitch;
+            double eHead  = wrapPi(tgtHeadingDeg * MY_PI / 180.0 - heading);
+            double eBank  = tgtBankDeg * MY_PI / 180.0 - bank;
             applyAttitude(KP_ATT * ePitch - KD_ATT * w.x,
                           KP_ATT * eHead  - KD_ATT * w.y);
             engRoll = clampd(KP_ATT * eBank - KD_ATT * w.z, -1, 1);
-            setTilt(PI / 2);
+            setTilt(MY_PI / 2);
             controlSpeed(tgtVel);
         } else if (rsc == RSC_LIN) {
-            // Joystick como vector de empuje: inclina los propulsores y regula potencia
-            setTilt(clampd(joyPitch, 0, 1) * PI / 2);
+            setTilt(clampd(joyPitch, 0, 1) * MY_PI / 2);
             engBase = clampd(joyThr, 0, 1);
         } else if (rsc == RSC_ROT) {
-            // Joystick como control de actitud con los reactores
             applyAttitude(joyPitch, joyYaw);
             engBase = clampd(joyThr, 0, 1);
             engRoll = clampd(joyRoll * 0.5, -1, 1);
@@ -311,9 +281,6 @@ void Libelula::clbkPreStep(double, double simdt, double) {
     applyEngines();
 }
 
-// ============================================================
-//  Teclado (simula el joystick y los botones de los paneles)
-// ============================================================
 int Libelula::clbkConsumeBufferedKey(DWORD key, bool down, char*) {
     if (!down) {
         switch (key) {
@@ -330,7 +297,6 @@ int Libelula::clbkConsumeBufferedKey(DWORD key, bool down, char*) {
     }
 
     switch (key) {
-    // Joystick simulado
     case OAPI_KEY_UP:    joyPitch =  1; return 1;
     case OAPI_KEY_DOWN:  joyPitch = -1; return 1;
     case OAPI_KEY_LEFT:  joyYaw   = -1; return 1;
@@ -340,12 +306,10 @@ int Libelula::clbkConsumeBufferedKey(DWORD key, bool down, char*) {
     case OAPI_KEY_W:     joyThr   =  1; return 1;
     case OAPI_KEY_S:     joyThr   = -1; return 1;
 
-    // Selector RSC
     case OAPI_KEY_R:
         rsc = (RscMode)((rsc + 1) % 3);
         return 1;
 
-    // Modos de piloto automático
     case OAPI_KEY_K: toggleAp(AP_KILLROT);    return 1;
     case OAPI_KEY_P: toggleAp(AP_PROGRADE);   return 1;
     case OAPI_KEY_O: toggleAp(AP_RETROGRADE); return 1;
@@ -356,12 +320,11 @@ int Libelula::clbkConsumeBufferedKey(DWORD key, bool down, char*) {
     case OAPI_KEY_T: toggleAp(AP_TAKEOFF);    return 1;
     case OAPI_KEY_Z: ap = AP_OFF;             return 1;
 
-    // Panel Automático
     case OAPI_KEY_U: autoPanel = !autoPanel;  return 1;
-    case OAPI_KEY_F1: panelField = 0; return 1;   // Bank
-    case OAPI_KEY_F2: panelField = 1; return 1;   // Heading
-    case OAPI_KEY_F3: panelField = 2; return 1;   // Pitch
-    case OAPI_KEY_F4: panelField = 3; return 1;   // Velocity
+    case OAPI_KEY_F1: panelField = 0; return 1;
+    case OAPI_KEY_F2: panelField = 1; return 1;
+    case OAPI_KEY_F3: panelField = 2; return 1;
+    case OAPI_KEY_F4: panelField = 3; return 1;
     case OAPI_KEY_EQUALS:
     case OAPI_KEY_ADD:
         if (panelField == 0) tgtBankDeg   += 1;
@@ -381,9 +344,6 @@ int Libelula::clbkConsumeBufferedKey(DWORD key, bool down, char*) {
     }
 }
 
-// ============================================================
-//  HUD
-// ============================================================
 void Libelula::clbkDrawHUD(int mode, const HUDPAINTSPEC* hps, HDC hDC) {
     VESSEL2::clbkDrawHUD(mode, hps, hDC);
 
@@ -411,7 +371,7 @@ void Libelula::clbkDrawHUD(int mode, const HUDPAINTSPEC* hps, HDC hDC) {
     sprintf_s(buf, "RSC  %s     AP  %s", RSC_NAME[rsc], AP_NAME[ap]);
     TextOutA(hDC, x, y, buf, (int)strlen(buf)); y += dy;
     sprintf_s(buf, "TILT %5.1f deg   PWR %3.0f%% / %3.0f%%",
-              engAngle * 180.0 / PI, engL * 100, engR * 100);
+              engAngle * 180.0 / MY_PI, engL * 100, engR * 100);
     TextOutA(hDC, x, y, buf, (int)strlen(buf)); y += dy;
 
     if (autoPanel) {
@@ -423,9 +383,6 @@ void Libelula::clbkDrawHUD(int mode, const HUDPAINTSPEC* hps, HDC hDC) {
     SelectObject(hDC, old);
 }
 
-// ============================================================
-//  MFD: tres páginas (Estado, Automático, Potencia)
-// ============================================================
 class LibelulaMFD : public MFD2 {
 public:
     LibelulaMFD(DWORD w, DWORD h, VESSEL* v, int page)
@@ -454,9 +411,9 @@ public:
             line("F1-F4 campo   = / - ajustar   U panel");
         } else {
             line("LIBELULA - POTENCIA");
-            sprintf_s(buf, "IZQ %.0f %%", lv->engL * 100);         line(buf);
-            sprintf_s(buf, "DER %.0f %%", lv->engR * 100);         line(buf);
-            sprintf_s(buf, "TILT %.1f deg", lv->engAngle * 180.0 / PI); line(buf);
+            sprintf_s(buf, "IZQ %.0f %%", lv->engL * 100);                 line(buf);
+            sprintf_s(buf, "DER %.0f %%", lv->engR * 100);                 line(buf);
+            sprintf_s(buf, "TILT %.1f deg", lv->engAngle * 180.0 / MY_PI); line(buf);
         }
         return true;
     }
@@ -473,9 +430,6 @@ OAPI_MSGTYPE MfdMsgProc(UINT msg, UINT, WPARAM wparam, LPARAM lparam) {
     return 0;
 }
 
-// ============================================================
-//  Puntos de entrada del módulo
-// ============================================================
 static int mfdId[3] = { -1, -1, -1 };
 
 DLLCLBK void InitModule(HINSTANCE) {
