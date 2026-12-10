@@ -20,14 +20,26 @@ jobs:
         run: |
           cl /nologo /LD /MD /O2 /EHsc /std:c++17 /I include Libelula.cpp /link /LIBPATH:lib Orbiter.lib Orbitersdk.lib gdi32.lib user32.lib /OUT:Libelula.dll > build.log 2>&1
 
-      - name: Mostrar salida del compilador en el resumen
+      - name: Analizar el DLL
+        if: always()
+        shell: cmd
+        run: |
+          echo. >> build.log
+          echo === ARQUITECTURA === >> build.log
+          dumpbin /headers Libelula.dll | findstr /C:"machine" >> build.log 2>&1
+          echo === DEPENDENCIAS === >> build.log
+          dumpbin /dependents Libelula.dll >> build.log 2>&1
+          echo === EXPORTACIONES === >> build.log
+          dumpbin /exports Libelula.dll >> build.log 2>&1
+
+      - name: Mostrar salida en el resumen
         if: always()
         shell: pwsh
         run: |
-          "## Salida de cl" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          "## Salida de cl y dumpbin" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if (Test-Path build.log) {
-            Get-Content build.log -Encoding utf8 | Select-Object -First 300 | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content build.log -Encoding utf8 | Select-Object -First 400 | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           } else {
             "build.log no existe" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           }
