@@ -1,0 +1,26 @@
+name: Build Libelula
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar entorno MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compilar Libelula.dll
+        shell: cmd
+        run: cl /nologo /LD /O2 /EHsc /std:c++17 /I include Libelula.cpp /link /LIBPATH:lib Orbitersdk.lib /OUT:Libelula.dll
+
+      - name: Subir DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: Libelula
+          path: Libelula.dll
